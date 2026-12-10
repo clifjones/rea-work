@@ -1,0 +1,3 @@
+# This file keeps the projects/ directory in the repo while its contents stay
+# ignored (see /.gitignore). Put one folder per reverse-engineering target in
+# here; nothing inside is committed.

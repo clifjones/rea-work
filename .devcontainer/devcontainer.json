@@ -1,0 +1,60 @@
+{
+  "name": "REA Workspace",
+  // REA requires Node ^24.22.1; the typescript-node:24 image provides it.
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:24-bookworm",
+  "features": {
+    // Some REA helpers (archive/firmware tooling) use Python.
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12",
+      "installTools": false
+    },
+    // Claude Code CLI (Anthropic's official feature; uses the image's Node.js).
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    // Full JDK 25 for the Ghidra provider: Ghidra 12.2 requires Java 25, and
+    // REA compiles its bridge, so it needs javac, not just a JRE.
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "25"
+    },
+    // Rust toolchain: binwalk v3 (firmware scanning) ships no prebuilt binary,
+    // so install-tools.sh builds it with `cargo install`.
+    "ghcr.io/devcontainers/features/rust:1": {}
+  },
+  "mounts": [
+    // Share the host's Claude Code login, settings, memory and skills.
+    // Must target the remoteUser's home (node), not /home/vscode.
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.claude,target=/home/node/.claude,type=bind",
+    // Persist the downloaded Ghidra release so rebuilds skip the download.
+    "source=rea-ghidra-${devcontainerId},target=/opt/ghidra,type=volume",
+    // Persist the optional REA tools (jadx, WABT, apktool, binwalk, venvs) so
+    // install-tools.sh is slow only on the first create.
+    "source=rea-tools-${devcontainerId},target=/opt/rea-tools,type=volume"
+  ],
+  "containerEnv": {
+    // Ghidra release installed by .devcontainer/install-ghidra.sh.
+    "GHIDRA_INSTALL_DIR": "/opt/ghidra/ghidra_12.2_PUBLIC",
+    // Optional REA analysis engines installed by .devcontainer/install-tools.sh.
+    // Paths must track the pinned versions in that script.
+    "REA_WABT_BIN_DIRECTORY": "/opt/rea-tools/wabt-1.0.42/bin",
+    "REA_JADX_MCP_JAR": "/opt/rea-tools/jadx-headless-mcp-0.8.0-all.jar",
+    "REA_APKTOOL_COMMAND": "/opt/rea-tools/apktool/apktool",
+    "REA_BINWALK_COMMAND": "/opt/rea-tools/binwalk/bin/binwalk",
+    "REA_UNBLOB_COMMAND": "/opt/rea-tools/unblob-venv/bin/unblob",
+    "REA_PWNTOOLS_PYTHON": "/opt/rea-tools/pwntools-venv/bin/python",
+    // Wakaru installs to the global npm prefix (npm config get prefix).
+    "REA_WAKARU_COMMAND": "/usr/local/share/npm-global/bin/wakaru"
+    // TShark is found on PATH, so it needs no override.
+  },
+  // Install Ghidra and the optional REA tools, then REA from npm, and register
+  // REA with Claude Code. ~/.claude.json (where the MCP server is registered) is
+  // not on a mount, so this must rerun on every container create. install-tools
+  // runs before setup-rea so the rea doctor at the end of setup sees the tools.
+  "postCreateCommand": "bash .devcontainer/install-ghidra.sh && bash .devcontainer/install-tools.sh && bash .devcontainer/setup-rea.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code"
+      ]
+    }
+  },
+  "remoteUser": "node"
+}
